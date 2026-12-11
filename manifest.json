@@ -1,0 +1,15 @@
+{
+  "name": "Speaking Reminder Alarm",
+  "short_name": "Bol Alarm",
+  "description": "Bolkar yaad dilane wala premium reminder alarm",
+  "lang": "hi",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b0618",
+  "theme_color": "#0b0618",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
