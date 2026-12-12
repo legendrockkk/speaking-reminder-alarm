@@ -74,6 +74,7 @@ dialog input[type=text]{width:100%;font-size:17px;padding:14px;border-radius:16p
     <button id="permBtn" type="button">🔔 Notification allow karo</button>
   </div>
   <div id="list"></div>
+  <button class="test" id="micBtn" type="button" style="background:#ff4d8d;color:#fff;font-size:18px;padding:18px">🎤 Bolkar lagao</button>
   <button class="test" id="testBtn" type="button">▶ Test — 10 second me bolega</button>
   <div class="note">Web par page open rakhna padega.<br>Background / lock screen ke liye APK use karo.</div>
 </div>
@@ -203,6 +204,20 @@ function permUI(){
 $("permBtn").addEventListener("click", askNotif);
 permUI();
 
+var audioCtx = null;
+function beep(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 350, 700].forEach(function(off){
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.25, audioCtx.currentTime + off/1000);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + off/1000 + 0.3);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(audioCtx.currentTime + off/1000); o.stop(audioCtx.currentTime + off/1000 + 0.32);
+    });
+  } catch(e){}
+}
 function speak(text){
   if (!("speechSynthesis" in window)) return;
   try {
@@ -221,11 +236,16 @@ function startRing(a){
   $("ringTime").textContent = fmtPlain(now.getHours(), now.getMinutes());
   $("ringTitle").textContent = a.priv ? "🔒 Private reminder" : a.title;
   $("ring").classList.add("show");
-  var spoken = a.priv ? "Pranay, ek private reminder hai. Kiya kya?"
-                      : "Pranay, " + a.title + " karni hai. Kiya kya?";
-  speak(spoken);
-  clearInterval(speakTimer);
-  speakTimer = setInterval(function(){ if (ringingId === a.id) speak(spoken); }, 6000);
+  if (a.priv) {
+    beep(); // private: label nahi bolega, sirf beep + vibration
+    clearInterval(speakTimer);
+    speakTimer = setInterval(function(){ if (ringingId === a.id) beep(); }, 2500);
+  } else {
+    var spoken = "Pranay, " + a.title + " karni hai. Kiya kya?";
+    speak(spoken);
+    clearInterval(speakTimer);
+    speakTimer = setInterval(function(){ if (ringingId === a.id) speak(spoken); }, 6000);
+  }
   if (navigator.vibrate) { navigator.vibrate([400,150,400,150,700]);
     clearInterval(vibTimer);
     vibTimer = setInterval(function(){ navigator.vibrate([400,150,400]); }, 4000); }
@@ -267,6 +287,49 @@ function tick(){
 }
 render(); tick(); setInterval(tick, 1000);
 document.addEventListener("visibilitychange", function(){ if (!document.hidden) tick(); });
+// ---- Bolkar lagao (mic) ----
+var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+function parseVoice(text){
+  var t = String(text).toLowerCase().trim();
+  var words = {ek:1,do:2,teen:3,chaar:4,char:4,paanch:5,panch:5,chhe:6,saat:7,aath:8,nau:9,dus:10,das:10,
+    gyarah:11,barah:12,pandrah:15,bees:20,bis:20,pachis:25,tees:30,tis:30,chalis:40,pachaas:50,saath:60,
+    "एक":1,"दो":2,"तीन":3,"चार":4,"पांच":5,"पाँच":5,"छह":6,"सात":7,"आठ":8,"नौ":9,"दस":10,"पंद्रह":15,"बीस":20,"तीस":30};
+  var m = t.match(/(\d+|\S+)\s*(minute|min|मिनट|ghante|ghanta|घंटे|घंटा|hour|hours)/);
+  var minutes = -1, label = t;
+  if (m) {
+    var n = /^\d+$/.test(m[1]) ? Number(m[1]) : words[m[1]];
+    if (n) {
+      minutes = /^(ghant|hour|घंट)/.test(m[2]) ? n * 60 : n;
+      label = (t.slice(0, m.index) + " " + t.slice(m.index + m[0].length)).trim();
+    }
+  }
+  label = label.replace(/\b(baad|bad|alarm|lagao|laga|reminder|बाद|अलार्म|लगाओ)\b/g, " ").replace(/\s+/g, " ").trim();
+  if (minutes > 0) {
+    if (!label) label = "Reminder";
+    var d = new Date(Date.now() + minutes * 60000);
+    alarms.push({ id: Date.now(), title: label, hour: d.getHours(), minute: d.getMinutes(),
+      priv: false, daily: false, enabled: true, dueAt: d.getTime() });
+    save(); render();
+    toast("✅ " + minutes + " minute baad: " + label);
+  } else {
+    toast("Time samajh nahi aaya — time chuno");
+    openDlg(null);
+    $("labelIn").value = label || text;
+  }
+}
+function startMic(){
+  if (!SR) { toast("Is browser me mic nahi chalta — APK use karo"); return; }
+  var rec = new SR();
+  rec.lang = "hi-IN"; rec.interimResults = false; rec.maxAlternatives = 1;
+  $("micBtn").textContent = "🎤 Sun raha hun… bolo";
+  rec.onresult = function(ev){ parseVoice(ev.results[0][0].transcript); };
+  rec.onerror = function(){ toast("Sunai nahi diya, phir try karo"); };
+  rec.onend = function(){ $("micBtn").textContent = "🎤 Bolkar lagao"; };
+  try { rec.start(); } catch(e){ $("micBtn").textContent = "🎤 Bolkar lagao"; }
+}
+if (!SR) { $("micBtn").textContent = "🎤 Bolkar lagao (APK me chalega)"; $("micBtn").style.opacity = ".55"; }
+$("micBtn").addEventListener("click", startMic);
+if (/[?&]mic=1/.test(location.search)) setTimeout(startMic, 600);
 if ("serviceWorker" in navigator)
   window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
 </script>
