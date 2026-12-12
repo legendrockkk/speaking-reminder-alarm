@@ -8,6 +8,7 @@
 <title>Bol Alarm</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -73,10 +74,14 @@ dialog input[type=text]{width:100%;font-size:17px;padding:14px;border-radius:16p
     <p>⚠️ Alarm bajne ke liye notification allow karo</p>
     <button id="permBtn" type="button">🔔 Notification allow karo</button>
   </div>
+  <button class="test" id="installBtn" type="button" hidden style="background:#00d9a5;color:#000;margin-bottom:18px">📲 Phone me app ki tarah install karo</button>
+  <div class="perm" id="iosHint" hidden style="background:#1c1c26;border-color:#3a3a48">
+    <p style="color:#fff">📲 App banane ke liye: Share ⬆️ → "Add to Home Screen"</p>
+  </div>
   <div id="list"></div>
   <button class="test" id="micBtn" type="button" style="background:#ff4d8d;color:#fff;font-size:18px;padding:18px">🎤 Bolkar lagao</button>
   <button class="test" id="testBtn" type="button">▶ Test — 10 second me bolega</button>
-  <div class="note">Web par page open rakhna padega.<br>Background / lock screen ke liye APK use karo.</div>
+  <div class="note">Install karke home screen se kholo — normal app jaisa chalega.<br>Band app me alarm ki guarantee sirf APK deta hai.</div>
 </div>
 <button class="plus" id="plusBtn" type="button" aria-label="Naya alarm">+</button>
 
@@ -130,7 +135,7 @@ function load(){
   try { var v = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(v)) return v; } catch(e){}
   return [];
 }
-function save(){ try { localStorage.setItem(LS, JSON.stringify(alarms)); } catch(e){} }
+function save(){ try { localStorage.setItem(LS, JSON.stringify(alarms)); } catch(e){} scheduleNotifs(); }
 function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function fmt(h, m){ var ap = h < 12 ? "AM" : "PM"; var hh = h % 12 || 12; return hh + ":" + String(m).padStart(2,"0") + " <small>" + ap + "</small>"; }
 function fmtPlain(h, m){ var ap = h < 12 ? "AM" : "PM"; var hh = h % 12 || 12; return hh + ":" + String(m).padStart(2,"0") + " " + ap; }
@@ -262,9 +267,7 @@ function startRing(a){
   if (navigator.vibrate) { navigator.vibrate([400,150,400,150,700]);
     clearInterval(vibTimer);
     vibTimer = setInterval(function(){ navigator.vibrate([400,150,400]); }, 4000); }
-  if ("Notification" in window && Notification.permission === "granted") {
-    try { new Notification("🔔 Bol Alarm", { body: a.priv ? "Ek private reminder hai" : a.title, tag: "bol-" + a.id }); } catch(e){}
-  }
+  showRingNotif(a);
   if (navigator.wakeLock) navigator.wakeLock.request("screen").then(function(w){ wakeLock = w; }).catch(function(){});
 }
 function stopRing(){
@@ -359,8 +362,80 @@ if (/[?&]mic=1/.test(location.search)) {
     $("micOverlay").classList.remove("show"); startMic();
   });
 }
+
+// ---- Phone me app jaisa: install + background notification (best-effort) ----
+var deferredInstall = null;
+function isStandalone(){ return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true; }
+function isIOS(){ return /iphone|ipad|ipod/i.test(navigator.userAgent); }
+window.addEventListener("beforeinstallprompt", function(ev){
+  ev.preventDefault(); deferredInstall = ev;
+  if (!isStandalone()) $("installBtn").hidden = false;
+});
+window.addEventListener("appinstalled", function(){ $("installBtn").hidden = true; toast("✅ App install ho gaya"); });
+$("installBtn").addEventListener("click", function(){
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  deferredInstall.userChoice.then(function(){ deferredInstall = null; $("installBtn").hidden = true; });
+});
+if (isIOS() && !isStandalone()) $("iosHint").hidden = false;
+
+var swReg = null, schedTimer = null;
+function notifOpts(a){
+  return { body: a.priv ? "Ek private reminder hai" : a.title,
+    icon: "icon.svg", badge: "icon.svg", tag: "bol-" + a.id,
+    requireInteraction: true, vibrate: [400,150,400,150,700],
+    data: { id: a.id },
+    actions: [{ action: "done", title: "✅ Ho gaya" }, { action: "snooze", title: "😴 5 min" }] };
+}
+function showRingNotif(a){
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  if (swReg && swReg.showNotification) swReg.showNotification("🔔 Bol Alarm", notifOpts(a)).catch(function(){});
+  else try { new Notification("🔔 Bol Alarm", { body: a.priv ? "Ek private reminder hai" : a.title, tag: "bol-" + a.id }); } catch(e){}
+}
+// App band/background ho to bhi time par notification — jahan browser support kare
+function scheduleNotifs(){
+  clearTimeout(schedTimer);
+  schedTimer = setTimeout(function(){
+    if (!swReg || !("Notification" in window) || Notification.permission !== "granted") return;
+    if (!("showTrigger" in Notification.prototype) || typeof TimestampTrigger === "undefined") return;
+    swReg.getNotifications({ includeTriggered: true }).then(function(old){
+      old.forEach(function(n){ if (n.showTrigger) n.close(); });
+      alarms.filter(function(a){ return a.enabled && nextDue(a) > Date.now(); }).forEach(function(a){
+        var o = notifOpts(a);
+        o.showTrigger = new TimestampTrigger(nextDue(a));
+        swReg.showNotification("🔔 Bol Alarm", o).catch(function(){});
+      });
+    }).catch(function(){});
+  }, 300);
+}
+// Notification ke Done/Snooze button se wapas aaye to wahi apply karo
+(function(){
+  var q = new URLSearchParams(location.search);
+  var act = q.get("action"), id = Number(q.get("id"));
+  if (act && id) {
+    var a = alarms.filter(function(x){ return x.id === id; })[0];
+    if (a) {
+      if (act === "snooze") { a.dueAt = Date.now() + 5 * 60000; a.enabled = true; }
+      else if (a.daily) { a.dueAt = nextOccurrence(a.hour, a.minute); a.enabled = true; }
+      else { a.dueAt = 0; a.enabled = false; }
+      try { localStorage.setItem(LS, JSON.stringify(alarms)); } catch(e){}
+    }
+    history.replaceState(null, "", location.pathname);
+  }
+})();
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", function(ev){
+    if (ev.data && ev.data.type === "notif-action") {
+      ringingId = ev.data.id; finish(ev.data.action === "snooze");
+    }
+  });
+}
 if ("serviceWorker" in navigator)
-  window.addEventListener("load", function(){ navigator.serviceWorker.register("sw.js").catch(function(){}); });
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("sw.js").then(function(reg){
+      swReg = reg; scheduleNotifs();
+    }).catch(function(){});
+  });
 </script>
 </body>
 </html>

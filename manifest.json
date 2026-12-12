@@ -1,15 +1,48 @@
 {
-  "name": "Speaking Reminder Alarm",
+  "name": "Bol Alarm — Speaking Reminder",
   "short_name": "Bol Alarm",
-  "description": "Bolkar yaad dilane wala premium reminder alarm",
+  "description": "Bolkar yaad dilane wala alarm",
+  "id": "./index.html",
   "lang": "hi",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait",
-  "background_color": "#0b0618",
-  "theme_color": "#0b0618",
+  "background_color": "#0b0b10",
+  "theme_color": "#0b0b10",
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "🎤 Bolkar lagao",
+      "url": "./index.html?mic=1",
+      "icons": [
+        {
+          "src": "icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
   ]
 }
