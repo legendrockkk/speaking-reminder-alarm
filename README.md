@@ -1,15 +1,13 @@
-# Speaking Reminder Alarm
+# Bol Alarm
 
-Bolkar yaad dilane wala premium reminder alarm — web app (PWA).
+Bolkar yaad dilane wala simple alarm — phone ke Clock app jaisa.
 
 ## Features
-- Reminder time par bade text wala ring screen + awaaz me bolkar yaad dilata hai
-- "Haan, ho gaya" dabane par reminder band, 5 min snooze, daily repeat
-- Private mode — screen par kaam ka naam nahi dikhta
-- Premium animations, vibration, wake lock (screen on rehti hai ring ke time)
-- Data phone ke browser me hi save hota hai (localStorage), koi server nahi
-- Home screen par install ho jata hai (PWA) — Android Chrome / iPhone Safari
+- Badi ghadi + alarm list (bada time, label, ON/OFF switch)
+- + dabakar naya alarm: time, label, Private, Roz
+- Time par bada ring screen + phone ki default awaaz me bolta hai
+- "Haan, ho gaya" / 5 min snooze, Test button (10 second)
+- Data browser me hi save (localStorage), PWA install ho jata hai
 
-## Test
-GitHub Pages link kholo, 1 minute ka reminder lagao aur test karo.
-Note: web app band ho to background me nahi baj sakta — pura lock-screen alarm Android APK me aayega.
+## Note
+Web par page open rakhna padega — background/lock-screen ke liye Android APK (BolAlarm) hai.
